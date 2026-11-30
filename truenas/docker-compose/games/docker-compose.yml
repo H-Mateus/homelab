@@ -214,7 +214,11 @@ services:
     depends_on:
       - romarr-ts
       - romm
-    mem_limit: 1g
+    # Was 1g: ROMarr got OOM-killed seconds after every start (~38k restarts by
+    # 2026-11-30, peaking at exactly 1024 MiB), most likely from loading the
+    # DATs in DAT_PATH. If it loops again, check that docker inspect shows
+    # OOMKilled=true, then raise this further.
+    mem_limit: 3g
     restart: unless-stopped
 
   romarr-ts:
