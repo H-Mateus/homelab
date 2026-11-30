@@ -183,12 +183,22 @@ spec:
 
         # Containers in a restart loop (crash, or OOM-killed at mem_limit).
         # Docker's RestartCount, summed per environment (cAdvisor exports no
-        # restart count), so which container is in Dockhand's UI. The sum
-        # drops when a redeploy replaces a container; increase() treats that
-        # as a counter reset, so redeploys don't fire it.
+        # restart count), so which container is in Dockhand's UI.
+        #
+        # Dockhand exports 0 on most scrapes (~21 real values a day as of
+        # 2026-11-30), so increase() over a short window saw every 0 -> real
+        # jump as tens of thousands of restarts: the alert fired, then cleared
+        # 30m later, even though a loop was running the whole time. So: drop
+        # the zeros, then compare the latest real value with the one from 3h
+        # earlier. Windows are 3h so each nearly always holds a real sample. A
+        # redeploy lowers the sum (negative difference), so it doesn't fire.
+        # The alert clears up to ~6h after a loop stops.
         - alert: DockhandContainersRestartLooping
           expr: |
-            max by (host, env) (increase(dockhand_container_restarts_total[30m])) >= 3
+            max by (host, env) (
+              last_over_time((dockhand_container_restarts_total > 0)[3h:1m])
+              - last_over_time((dockhand_container_restarts_total > 0)[3h:1m] offset 3h)
+            ) >= 5
           for: 10m
           labels:
             severity: warning
