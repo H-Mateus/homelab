@@ -1,5 +1,6 @@
 #
-# ImmichFrame slideshow, exposed only via Tailscale as a dedicated device.
+# ImmichFrame slideshow, exposed via Tailscale as a dedicated device, and on
+# 192.168.1.2:8090 for the photo frame on the UNTRUSTEDWIFI VLAN.
 #
 # Architecture
 # ------------
@@ -64,6 +65,13 @@ services:
       # the sidecar crash-loop after an image update with
       # "serve proxy: failed to add fsnotify watch: no such file or directory".
       - ./ts-config/immichframe-family:/config
+    # LAN access for the photo frame on the UNTRUSTEDWIFI VLAN; pfSense allows
+    # only photoframe (192.168.7.15) -> truenas:8090. Published on the sidecar
+    # because the app container shares its netns. Host 8080 is the arr-stack's.
+    # No AuthenticationSecret: it is instance-wide and would break the existing
+    # tailnet clients, so access is controlled by the bind address + pfSense.
+    ports:
+      - "192.168.1.2:8090:8080"
     networks:
       - default
       - immich_default
