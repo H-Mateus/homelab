@@ -49,12 +49,11 @@ services:
       # the photo frame has no internet, so the default openweathermap.org URL
       # showed a broken image (with the alt text repeating the description).
       - ./weather-icons:/app/wwwroot/static/weather:ro
-    # Dockhand materialises the git stack as 568:root (apps) with mode 0770, and
-    # ImmichFrame runs as uid 1000, so it got EACCES on weather-icons/ (served as
-    # 404). Joining gid 0 grants the directory's group rwx; still uid 1000 with
-    # no-new-privileges. A host chmod would be undone by the next Dockhand sync.
-    group_add:
-      - "0"
+    # Run as the TrueNAS `apps` user (568) like the other stacks: Dockhand's git
+    # checkout is 568:root with mode 0770, so the image's own uid 1000 got EACCES
+    # on weather-icons/ (served as 404). 568 is narrower than adding gid 0, which
+    # would also match the host's root-group files.
+    user: "568:568"
     depends_on:
       - immichframe-family-ts
     security_opt:
