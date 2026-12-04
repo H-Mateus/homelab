@@ -43,6 +43,12 @@ services:
     configs:
       - source: immichframe-settings
         target: /app/Config/Settings.yml
+    volumes:
+      # OpenWeatherMap's weather icons (the @2x PNGs, saved as {IconId}.png), served
+      # by ImmichFrame itself at /static/weather/. The browser loads the icon, and
+      # the photo frame has no internet, so the default openweathermap.org URL
+      # showed a broken image (with the alt text repeating the description).
+      - ./weather-icons:/app/wwwroot/static/weather:ro
     depends_on:
       - immichframe-family-ts
     security_opt:
@@ -89,6 +95,8 @@ configs:
         ShowAlbumName: false
         ShowPeopleDesc: false
         ShowWeatherDescription: true
+        # Relative URL: every client fetches icons from ImmichFrame (see volumes above).
+        WeatherIconUrl: '/static/weather/{IconId}.png'
         WeatherApiKey: '${WEATHER_API_KEY}'
         WeatherLatLong: '51.5074,-0.1278'
         UnitSystem: metric # 'imperial' | 'metric'
