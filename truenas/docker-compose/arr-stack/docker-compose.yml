@@ -44,6 +44,14 @@
 # flaresolverr is a backend service used by Prowlarr and does not need
 # Tailnet exposure.
 #
+# Dispatcharr (IPTV proxy feeding Jellyfin Live TV) is the one exception to
+# the no-network_mode rule: it runs inside gluetun-gr's network namespace so
+# every provider request (playlists, EPG, streams) exits via a Proton server
+# in Greece, for geo-locked Greek channels. That tunnel is separate from
+# qBittorrent's, which stays on a P2P/port-forwarding server. Dispatcharr
+# needs no sibling DNS; the others reach it as `gluetun-gr:9191` (gluetun's
+# firewall allows inbound from the Compose network), including its sidecar.
+#
 # Music is not handled here: Lidarr was removed in favour of the separate
 # `music` stack (slskd / beets / explo / navidrome).
 
@@ -248,6 +256,56 @@ services:
       - jellyfin
       - seerr
 
+  # Second Proton tunnel, exit pinned to Greece, for Dispatcharr only. Uses its
+  # own WireGuard key (a separate Proton "device"), not qBittorrent's wg0.conf.
+  # Killswitch is built in: if the tunnel is down, Dispatcharr has no egress.
+  gluetun-gr:
+    image: qmcgaw/gluetun:v3.41.3
+    container_name: gluetun-gr
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TZ=Europe/London
+      - VPN_SERVICE_PROVIDER=protonvpn
+      - VPN_TYPE=wireguard
+      - WIREGUARD_PRIVATE_KEY=${GR_WIREGUARD_PRIVATE_KEY}
+      - SERVER_COUNTRIES=Greece
+    volumes:
+      # Persists gluetun's refreshed server list across recreates.
+      - ${CONFIG_PATH}/gluetun-gr:/gluetun
+    # No `ports:`: Dispatcharr is tailnet-only (via dispatcharr-ts) and Jellyfin
+    # reaches it over the Compose network at http://gluetun-gr:9191.
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  dispatcharr:
+    image: ghcr.io/dispatcharr/dispatcharr:0.34.1
+    container_name: dispatcharr
+    # All traffic leaves through the Greek tunnel. Listens on 9191 inside
+    # gluetun-gr's namespace (internal 5656/8001/6379/5432 don't clash with
+    # gluetun's 8000/9999).
+    network_mode: service:gluetun-gr
+    depends_on:
+      gluetun-gr:
+        condition: service_healthy
+    environment:
+      - PUID=568
+      - PGID=568
+      - TZ=Europe/London
+      - DISPATCHARR_ENV=aio
+      - REDIS_HOST=localhost
+      - CELERY_BROKER_URL=redis://localhost:6379/0
+      - DISPATCHARR_LOG_LEVEL=info
+    volumes:
+      # Postgres + Redis + logos/cache: keep on the SSD config dataset.
+      - ${CONFIG_PATH}/dispatcharr:/data
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
   jellyfin-ts:
     container_name: jellyfin-ts
     image: tailscale/tailscale:v1.104.7
@@ -398,6 +456,25 @@ services:
       - ./ts-config/suggestarr:/config
     depends_on:
       - suggestarr
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  dispatcharr-ts:
+    container_name: dispatcharr-ts
+    image: tailscale/tailscale:v1.104.7
+    hostname: dispatcharr-ts
+    environment:
+      - "TS_AUTHKEY=${TS_AUTHKEY_DISPATCHARR}"
+      - TS_HOSTNAME=dispatcharr
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_USERSPACE=true
+    volumes:
+      - ${CONFIG_PATH}/ts-state/dispatcharr:/var/lib/tailscale
+      - ./ts-config/dispatcharr:/config
+    depends_on:
+      - dispatcharr
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped

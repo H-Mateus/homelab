@@ -383,7 +383,7 @@ file in the admin console is the source of truth; this is its shape.
 | `tag:k8s-operator`, `tag:k8s`, `tag:k8s-readers` | Tailscale Kubernetes operator and its `Ingress` devices (Grafana, Loki/Prometheus ingest, democratic-csi) | Operator-provisioned devices, granted separately from the nodes. |
 | `tag:k8s-node` | Talos nodes (`siderolabs/tailscale` extension) | Kubelet NFS + democratic-csi API access to `tag:truenas-primary` only. |
 | `tag:monitoring-agent` / `tag:monitoring-ingest` | Alloy on each box / the cluster's push endpoints | Agents may push to ingest on 443, nothing else. |
-| `tag:ts-apps` | Admin-only app sidecars: Sonarr, Radarr, Prowlarr, Bazarr, Profilarr, Suggestarr, slskd, explo, Navidrome, Frigate, RomM, ROMarr, Bookshelf, Suwayomi, docs site | Low-sensitivity UIs only `group:admin` uses. No outbound grants. |
+| `tag:ts-apps` | Admin-only app sidecars: Sonarr, Radarr, Prowlarr, Bazarr, Profilarr, Suggestarr, Dispatcharr, slskd, explo, Navidrome, Frigate, RomM, ROMarr, Bookshelf, Suwayomi, docs site | Low-sensitivity UIs only `group:admin` uses. No outbound grants. |
 | `tag:family-jellyfin` | Jellyfin and Seerr sidecars | Household members and the SHIELD (`tag:media-client`) reach them on 443. |
 | `tag:family-reading` | Kavita's sidecar | Household members reach it on 443. |
 | `tag:immich`, `tag:immichframe` | Immich and ImmichFrame sidecars | Household on 443; Immich is also node-shared to family outside the tailnet (`autogroup:shared`). |
