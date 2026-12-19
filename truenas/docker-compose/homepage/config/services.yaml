@@ -118,6 +118,11 @@
         href: https://suggestarr.fairy-featherback.ts.net
         description: Recommendations → Seerr
         siteMonitor: https://suggestarr.fairy-featherback.ts.net
+    - Dispatcharr:
+        icon: mdi-television-classic
+        href: https://dispatcharr.fairy-featherback.ts.net
+        description: Live TV (Greek IPTV via VPN) → Jellyfin
+        siteMonitor: https://dispatcharr.fairy-featherback.ts.net
     - ROMarr:
         icon: mdi-gamepad-variant-outline
         href: https://romarr.fairy-featherback.ts.net

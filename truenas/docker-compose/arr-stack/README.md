@@ -2,8 +2,10 @@
 
 Media automation stack: Prowlarr-driven indexer management, Sonarr/Radarr
 for TV/movies, Bazarr for subtitles, Jellyfin for playback, Seerr for
-requests, Suggestarr for watch-history-based suggestions, and qBittorrent
-(routed through Proton VPN with WireGuard) for downloads.
+requests, Suggestarr for watch-history-based suggestions, Dispatcharr for
+IPTV / Live TV (routed through a Greek Proton VPN exit for geo-locked
+channels), and qBittorrent (routed through Proton VPN with WireGuard) for
+downloads.
 
 Music is not part of this stack: it lives in the separate
 [`music`](../music/) stack (slskd / beets / explo / navidrome), which replaced
@@ -21,6 +23,8 @@ Lidarr.
 | Seerr          | 5055  | User-facing request frontend for Jellyfin            |
 | Profilarr      | 6868  | Syncs custom formats + quality profiles into *arrs   |
 | Suggestarr     | —     | Requests titles similar to Jellyfin watch history (tailnet only) |
+| Dispatcharr    | —     | IPTV proxy + EPG → Jellyfin Live TV, egress via Greece (tailnet only) |
+| gluetun-gr     | —     | Proton WireGuard tunnel (Greek exit) that Dispatcharr runs inside |
 | FlareSolverr   | 8191  | Cloudflare challenge solver for protected indexers   |
 | qBittorrent    | 8080  | Torrent client (VPN-bound)                           |
 | Privoxy        | 8118  | HTTP proxy exposing the VPN tunnel to LAN clients    |
@@ -125,6 +129,92 @@ Suggestarr: **Pause while Seer requests are pending** on each job (stops it
 piling up suggestions while the queue is unreviewed), and auto-decline after
 N days under **Approvals** (needs an API key with `MANAGE_REQUESTS`; it's
 dry-run by default).
+
+### Dispatcharr + Greek VPN exit (gluetun-gr)
+
+[Dispatcharr](https://github.com/Dispatcharr/Dispatcharr) imports M3U / Xtream
+playlists and XMLTV guides, lets you curate channels, and serves them to
+Jellyfin as an HDHomeRun tuner (or M3U) plus an XMLTV guide. It proxies the
+streams itself, so Jellyfin and its clients never talk to the provider.
+
+Greek broadcasters (ERT and others) geo-block their streams, so Dispatcharr
+runs inside a dedicated [gluetun](https://github.com/qdm12/gluetun)
+container (`network_mode: service:gluetun-gr`) whose Proton WireGuard tunnel
+exits in Athens. **Everything** Dispatcharr fetches goes through Greece:
+playlist refreshes, EPG downloads and the streams. Clients (TV, SHIELD,
+phones) get Greek content through Jellyfin with no VPN of their own.
+
+Why a second tunnel rather than reusing qBittorrent's:
+
+- qBittorrent needs a P2P / port-forwarding server; Proton's Greek servers
+  are a different pool, and a single tunnel can only have one exit country.
+- Dispatcharr stays isolated: a torrent-side VPN reconnect doesn't drop
+  live TV, and vice versa.
+- gluetun's firewall is a killswitch. If the tunnel is down, Dispatcharr has
+  no internet at all rather than leaking out of your home IP (which would
+  also just get geo-blocked).
+
+Networking: Dispatcharr listens on `9191` in gluetun's namespace. Containers
+on the Compose network reach it as **`http://gluetun-gr:9191`** (not
+`dispatcharr:9191`; that container has no network of its own). The
+`dispatcharr-ts` sidecar proxies `https://dispatcharr.<tailnet>.ts.net` to
+it. There's no LAN port.
+
+Trade-off: because the whole container exits in Greece, a non-Greek source
+that geo-blocks Greece would fail here. If that ever matters, run a second
+gluetun + Dispatcharr pair for that country instead of mixing exits.
+
+#### Setup
+
+1. **WireGuard key**: Proton dashboard → **Downloads → WireGuard
+   configuration**. Name it e.g. `truenas-dispatcharr-gr`, platform
+   GNU/Linux, **NetShield off** (it can block CDN hosts streams use), pick
+   any Greece server. Copy only the `PrivateKey` value into `.env` as
+   `GR_WIREGUARD_PRIVATE_KEY`. Use a new key, not the one in qBittorrent's
+   `wg0.conf`. (Needs a paid Proton plan; Greece has no free servers.)
+   Also set `DISPATCHARR_POSTGRES_PASSWORD` (`openssl rand -hex 32`): the
+   built-in Postgres accepts network logins from other containers, and its
+   default superuser password is `secret`.
+2. **Tailscale key**: `TS_AUTHKEY_DISPATCHARR`, tagged `tag:ts-apps` (admin
+   UI; family watches via Jellyfin, not Dispatcharr).
+3. Create the data dirs (Dispatcharr's Postgres lives in `/data`):
+   ```bash
+   mkdir -p "$CONFIG_PATH"/{dispatcharr,gluetun-gr}
+   chown 568:568 "$CONFIG_PATH/dispatcharr"
+   ```
+4. Bring it up and **check the exit IP is Greek**:
+   ```bash
+   docker compose up -d gluetun-gr dispatcharr dispatcharr-ts
+   docker logs gluetun-gr 2>&1 | grep -i 'public ip'
+   docker exec gluetun-gr wget -qO- https://ipinfo.io/country   # → GR
+   ```
+5. Open `https://dispatcharr.<tailnet>.ts.net` and create the admin user.
+
+#### Adding Greek channels
+
+- **M3U Accounts → Add**: a Greek playlist. The free-to-air
+  [iptv-org](https://github.com/iptv-org/iptv) Greece list is
+  `https://iptv-org.github.io/iptv/countries/gr.m3u`; entries tagged
+  `[Geo-blocked]` are the ones this tunnel unlocks. A paid / Xtream provider
+  works the same way.
+- **EPG → Add** an XMLTV source covering the Greek channels, then map
+  channels to guide entries on the **Channels** page.
+- Create channels from the streams you want (add backup streams to a
+  channel for automatic failover).
+
+#### Wiring into Jellyfin
+
+On Dispatcharr's **Channels** page, copy the **HDHR** URL and the **EPG**
+URL, then make sure their host is `gluetun-gr:9191`; rewrite it if the copied
+URL shows your tailnet name. In Jellyfin, **Dashboard → Live TV**:
+
+1. **Tuner Devices → +** → HD HomeRun → `http://gluetun-gr:9191` (or M3U
+   Tuner with the M3U URL; leave the simultaneous stream limit at `0`, since
+   Dispatcharr enforces limits).
+2. **TV Guide Data Providers → +** → XMLTV → the EPG URL.
+
+Live TV then appears for every Jellyfin user and client, with Greek streams
+fetched via Athens.
 
 ### FlareSolverr
 
@@ -332,7 +422,13 @@ If the snapshot is unavailable but the *arr internal backups exist:
 
 - **Image updates**: handled by Dockhands's auto-update on a schedule.
 - **Proton key rotation**: regenerate the WireGuard config from the Proton
-  dashboard, replace `wg0.conf`, restart qbittorrent.
+  dashboard, replace `wg0.conf`, restart qbittorrent. For the Greek tunnel,
+  update `GR_WIREGUARD_PRIVATE_KEY` in `.env` and recreate `gluetun-gr`
+  **and** `dispatcharr` together.
+- **Live TV dead / "no route"**: Dispatcharr shares gluetun-gr's network
+  namespace, so if `gluetun-gr` is recreated on its own, Dispatcharr is left
+  without a network. Recreate both: `docker compose up -d --force-recreate
+  gluetun-gr dispatcharr`.
 - **Watch for**: qBittorrent container failing to start usually means the
   WireGuard tunnel can't establish — check Proton server status, regenerate
   config if needed.
@@ -346,6 +442,7 @@ arr-stack/
 ├── .gitignore
 ├── README.md
 ├── ts-config/<svc>/serve.json     # tailscale serve config per sidecar
+│                                  #   (dispatcharr's targets gluetun-gr:9191)
 └── configs/
     └── qbit/
         └── wireguard/
