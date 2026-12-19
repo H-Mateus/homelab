@@ -172,6 +172,9 @@ gluetun + Dispatcharr pair for that country instead of mixing exits.
    any Greece server. Copy only the `PrivateKey` value into `.env` as
    `GR_WIREGUARD_PRIVATE_KEY`. Use a new key, not the one in qBittorrent's
    `wg0.conf`. (Needs a paid Proton plan; Greece has no free servers.)
+   Also set `DISPATCHARR_POSTGRES_PASSWORD` (`openssl rand -hex 32`): the
+   built-in Postgres accepts network logins from other containers, and its
+   default superuser password is `secret`.
 2. **Tailscale key**: `TS_AUTHKEY_DISPATCHARR`, tagged `tag:ts-apps` (admin
    UI; family watches via Jellyfin, not Dispatcharr).
 3. Create the data dirs (Dispatcharr's Postgres lives in `/data`):

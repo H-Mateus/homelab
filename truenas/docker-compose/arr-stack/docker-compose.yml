@@ -272,6 +272,9 @@ services:
       - VPN_TYPE=wireguard
       - WIREGUARD_PRIVATE_KEY=${GR_WIREGUARD_PRIVATE_KEY}
       - SERVER_COUNTRIES=Greece
+      # The control API (VPN start/stop, settings) listens on :8000 on the
+      # shared Compose network by default. Nothing outside the namespace needs it.
+      - HTTP_CONTROL_SERVER_ADDRESS=127.0.0.1:8000
     volumes:
       # Persists gluetun's refreshed server list across recreates.
       - ${CONFIG_PATH}/gluetun-gr:/gluetun
@@ -299,6 +302,12 @@ services:
       - REDIS_HOST=localhost
       - CELERY_BROKER_URL=redis://localhost:6379/0
       - DISPATCHARR_LOG_LEVEL=info
+      # AIO Postgres listens on all interfaces (pg_hba 0.0.0.0/0) as superuser
+      # `dispatch`, default password `secret`: reachable from every container
+      # here at gluetun-gr:5432. A real password closes that. The entrypoint
+      # re-applies it on every start, so it can be set or rotated at any time.
+      # (Redis is safe: no config + no password = protected mode, loopback only.)
+      - POSTGRES_PASSWORD=${DISPATCHARR_POSTGRES_PASSWORD}
     volumes:
       # Postgres + Redis + logos/cache: keep on the SSD config dataset.
       - ${CONFIG_PATH}/dispatcharr:/data
