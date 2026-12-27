@@ -444,9 +444,12 @@ Paperless OCR). The layers, from "stop it arriving" to "limit the damage":
 
 1. **Pinned images, reviewed updates.** Every image is pinned to an exact
    release in its `docker-compose.yml` (no `latest`, no `*_VERSION` in
-   `.env`). [Renovate](../renovate.json) opens a weekly PR per update with a
-   5-day `minimumReleaseAge`, so a hijacked release usually gets caught
-   upstream before it's even proposed. Merging is the deploy trigger
+   `.env`). [Renovate](../renovate.json) opens a PR per update at weekends
+   with a 5-day `minimumReleaseAge`, so a hijacked release usually gets
+   caught upstream before it's even proposed. That wait only works where the
+   registry publishes release dates (Docker Hub, GitHub); ghcr.io and lscr.io
+   don't, so their updates are proposed at once and the review is the gate.
+   Merging is the deploy trigger
    (Dockhand's git sync; the Frigate LXC, outside Dockhand, pulls `main`
    with an hourly timer); Dockhand's own image auto-update is off. Databases
    stay on their current major; Immich's Postgres follows Immich's notes.
