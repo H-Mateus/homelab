@@ -33,7 +33,13 @@
       "matchPackageNames": [
         "/^(ghcr|lscr|quay)\\.io//"
       ],
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "addLabels": [
+        "unaged-release"
+      ],
+      "prBodyNotes": [
+        "**Not age-checked.** This registry publishes no release dates, so Renovate skipped the 5-day `minimumReleaseAge` wait. Check the upstream release date and don't merge until it is at least 5 days old."
+      ]
     },
     {
       "description": "linuxserver tags: <version>[.<build>]-ls<rebuild>, optionally v-prefixed. Their weekly -ls rebuilds are grouped into one PR.",
