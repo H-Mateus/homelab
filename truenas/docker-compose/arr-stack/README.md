@@ -188,30 +188,95 @@ gluetun + Dispatcharr pair for that country instead of mixing exits.
    docker logs gluetun-gr 2>&1 | grep -i 'public ip'
    docker exec gluetun-gr wget -qO- https://ipinfo.io/country   # → GR
    ```
-5. Open `https://dispatcharr.<tailnet>.ts.net` and create the admin user.
+5. **Create the admin user from the host.** Dispatcharr only allows web
+   setup from private networks, and it sees tailnet clients by their
+   `100.x` CGNAT address, so the setup page refuses. Use the CLI instead. It
+   must run in a login shell (`bash -l`): the entrypoint writes
+   `DJANGO_SECRET_KEY` and the DB settings to `/etc/profile.d`, and a plain
+   `docker exec` fails with `SECRET_KEY setting must not be empty`.
+   ```bash
+   docker exec -it dispatcharr bash -lc 'cd /app && python manage.py createsuperuser'
+   ```
+   Then log in at `https://dispatcharr.<tailnet>.ts.net`. If other pages
+   refuse your tailnet address later, add `100.64.0.0/10` under
+   **Settings → Network Access**. Keep the M3U/EPG output endpoints
+   restricted: Jellyfin reaches them from the Docker network, which counts
+   as private.
 
 #### Adding Greek channels
 
-- **M3U Accounts → Add**: a Greek playlist. The free-to-air
-  [iptv-org](https://github.com/iptv-org/iptv) Greece list is
-  `https://iptv-org.github.io/iptv/countries/gr.m3u`; entries tagged
-  `[Geo-blocked]` are the ones this tunnel unlocks. A paid / Xtream provider
-  works the same way.
-- **EPG → Add** an XMLTV source covering the Greek channels, then map
-  channels to guide entries on the **Channels** page.
-- Create channels from the streams you want (add backup streams to a
-  channel for automatic failover).
+**Playlist.** **M3U Accounts → Add M3U**, **Account Type: Standard** (Xtream
+Codes is only for username/password panels):
+
+| Field | Value |
+|---|---|
+| URL | `https://iptv-org.github.io/iptv/languages/ell.m3u` |
+| Max Streams | `0` (free streams, no provider limit) |
+| Refresh | 24 h (iptv-org updates daily) |
+
+`languages/ell.m3u` is every Greek-language channel in
+[iptv-org](https://github.com/iptv-org/iptv), Greece and Cyprus together
+(~90 streams). Entries tagged `[Geo-blocked]` are the ones this tunnel
+unlocks. Don't use the full `index.m3u` (~11,500 streams): it all egresses
+from Greece, so other countries' geo-locked channels fail, many links are
+dead, and it buries the Greek ones.
+
+**Channels.** Only *channels* reach Jellyfin; imported *streams* are just a
+pool. On **Channels**, use the green ⊞ on a stream row (or tick several and
+use ⊞ **Create Channels** above the Streams table), then **⋮ → Assign #s**.
+Preview geo-blocked streams first (⋮ → Preview Stream) to confirm the
+tunnel. Skip `[Not 24/7]` entries. To add a backup source, select the
+channel and use ☰→ **Add to Channel** on another stream.
+
+**Channels that aren't in iptv-org** (web-only channels): find the
+channel's HLS URL (browser dev tools → Network → filter `m3u8` while its
+player runs), then **Streams → ⊞ Create Stream** with that URL and make a
+channel from it. If the URL carries an expiring token, or the channel only
+streams on YouTube, point the stream at the page URL instead and give it the
+**streamlink** stream profile, which resolves the current stream itself.
+That works for YouTube and the sites streamlink has a plugin for, not for
+arbitrary web players.
+
+**Guide.** **EPG → Add EPG → Standard / XMLTV** (not Dummy, which only makes
+placeholder blocks from channel names):
+
+| Source | URL |
+|---|---|
+| epgshare01 Greece (~320 channels, ~4 days ahead) | `https://epgshare01.online/epgshare01/epg_ripper_GR1.xml.gz` |
+| epgshare01 Cyprus | `https://epgshare01.online/epgshare01/epg_ripper_CY1.xml.gz` |
+
+Then select the channels and use **⋮ → Auto-Match**. iptv-org's `tvg-id`s
+(`ANT1.gr@SD`) don't match epgshare01's (`ANT1.HD.gr`), so matching is by
+name. Fix misses by editing the channel and searching its **EPG** field.
+Some guide names are in Greek letters (`ΣΚΑΪ ΗD`, `ΕPΤ1 HD`), and some
+channels were renamed (Open TV is now **OPEN BEYOND HD**). Leave the
+channel's TVG-ID alone; the guide link is the separate EPG field. Web-only
+channels usually have no guide; give them a Dummy EPG.
 
 #### Wiring into Jellyfin
 
-On Dispatcharr's **Channels** page, copy the **HDHR** URL and the **EPG**
-URL, then make sure their host is `gluetun-gr:9191`; rewrite it if the copied
-URL shows your tailnet name. In Jellyfin, **Dashboard → Live TV**:
+Jellyfin is on the same Compose network, so it uses **`gluetun-gr:9191`**,
+never the tailnet name the Dispatcharr link buttons copy. Dispatcharr serves
+the HDHomeRun endpoints under **`/hdhr/`**, not the root: a bare
+`gluetun-gr:9191` returns the web UI's HTML and Jellyfin fails with "There
+was an error saving the TV provider".
 
-1. **Tuner Devices → +** → HD HomeRun → `http://gluetun-gr:9191` (or M3U
-   Tuner with the M3U URL; leave the simultaneous stream limit at `0`, since
-   Dispatcharr enforces limits).
-2. **TV Guide Data Providers → +** → XMLTV → the EPG URL.
+In Jellyfin, **Dashboard → Live TV**:
+
+1. **Tuner Devices → +** → **HD Homerun**, Tuner IP Address
+   `http://gluetun-gr:9191/hdhr`. Leave *Restrict to favorites* and *Allow
+   hardware transcoding* off (the emulated tuner can't transcode). Don't use
+   *Detect My Devices*: its broadcast discovery can't reach the container.
+2. **TV Guide Data Providers → +** → **XMLTV** → Dispatcharr's **EPG** link
+   with the host swapped to `gluetun-gr:9191` (e.g.
+   `http://gluetun-gr:9191/output/epg`).
+3. **Refresh Guide Data**.
+
+Check both from the host if Jellyfin rejects them:
+```bash
+docker exec jellyfin curl -s  http://gluetun-gr:9191/hdhr/discover.json  # JSON, not HTML
+docker exec jellyfin curl -sI http://gluetun-gr:9191/output/epg          # 200, XML
+```
 
 Live TV then appears for every Jellyfin user and client, with Greek streams
 fetched via Athens.
