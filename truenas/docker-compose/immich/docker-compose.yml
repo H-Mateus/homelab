@@ -32,7 +32,7 @@ name: immich
 services:
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:v3.4.1
+    image: ghcr.io/immich-app/immich-server:v4.0.1
     # No `ports:` — access is Tailnet-only via the tailscale sidecar.
     # extends:
     #   file: hwaccel.transcoding.yml
@@ -40,6 +40,9 @@ services:
     volumes:
       # Do not edit the next line. If you want to change the media storage location on your system, edit the value of UPLOAD_LOCATION in the .env file
       - ${UPLOAD_LOCATION}:/data
+      # v4: ephemeral, re-downloadable data (reverse-geocoding first). Upstream
+      # recommends mounting it now, on fast storage; it is not required yet.
+      - ./cache:/cache
       - /etc/localtime:/etc/localtime:ro
     # Diverges from the upstream template's `env_file: - .env`: Dockhand injects
     # stack env for interpolation but writes no physical .env, so an explicit
@@ -67,8 +70,8 @@ services:
   immich-machine-learning:
     container_name: immich_machine_learning
     # For hardware acceleration, add one of -[armnn, cuda, rocm, openvino, rknn] to the image tag.
-    # Example tag: v3.4.1-cuda
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.1
+    # Example tag: v4.0.1-cuda
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.1
     # extends: # uncomment this section for hardware acceleration - see https://docs.immich.app/features/ml-hardware-acceleration
     #   file: hwaccel.ml.yml
     #   service: cpu # set to one of [armnn, cuda, rocm, openvino, openvino-wsl, rknn] for accelerated inference - use the `-wsl` version for WSL2 where applicable
@@ -85,7 +88,7 @@ services:
 
   redis:
     container_name: immich_redis
-    image: docker.io/valkey/valkey:9@sha256:3b55fbaa0cd93cf0d9d961f405e4dfcc70efe325e2d84da207a0a8e6d8fde4f9
+    image: docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
     healthcheck:
       test: redis-cli ping || exit 1
     security_opt:
@@ -98,6 +101,10 @@ services:
     # MUST match the Postgres version that wrote the data on disk. The TrueNAS
     # Immich app is currently on postgres:18-vectorchord0.5.3 — keep this in
     # sync, or run pg_upgrade / dump-restore before changing it.
+    # Immich v4 needs vectorchord >= 0.4 (we're fine) and still supports PG18.
+    # Upstream now defaults to 19-vectorchord1.5.0 and ships a one-shot
+    # `19-vectorchord1.5.0-upgrade` image; PG<18 is deprecated from v5.
+    # See https://immich.app/blog/v4-migration before moving.
     image: ghcr.io/immich-app/postgres:18-vectorchord0.5.3
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
