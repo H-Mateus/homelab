@@ -1,7 +1,7 @@
 services:
   frigate:
     container_name: frigate
-    image: ghcr.io/blakeblackshear/frigate:0.18.2
+    image: ghcr.io/blakeblackshear/frigate:0.18.4
     restart: unless-stopped
     # tmpfs cache lives in shm; bump this up as cameras are added
     # (rough guide: ~50MB + (width*height*1.5*9 per camera)). 256mb suits a few.
