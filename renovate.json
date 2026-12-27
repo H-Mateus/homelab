@@ -5,7 +5,9 @@
     "trigger: Dockhand's git sync redeploys the changed stack. Dockhand's own",
     "image auto-update stays OFF so nothing bypasses review.",
     "minimumReleaseAge: hijacked or broken releases are usually caught and",
-    "yanked within days, so nothing younger than 5 days is proposed.",
+    "yanked within days, so nothing younger than 5 days is proposed. Only Docker Hub,",
+    "GitHub and the other non-Docker datasources publish release dates; ghcr.io/lscr.io/quay.io",
+    "images can't be aged, so they are proposed at once and the merge review is the gate.",
     "Actions are pinned to commit SHAs (a moved tag can't inject code); Renovate bumps SHA and version comment together."
   ],
   "extends": [
@@ -15,7 +17,7 @@
   ],
   "timezone": "Europe/London",
   "schedule": [
-    "before 9am on saturday"
+    "* * * * 0,6"
   ],
   "minimumReleaseAge": "5 days",
   "internalChecksFilter": "strict",
@@ -23,6 +25,16 @@
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
   "packageRules": [
+    {
+      "description": "ghcr.io, lscr.io and quay.io publish no release dates. Since Renovate 42 an undated release never passes minimumReleaseAge (timestamp-required), so these updates sat in 'Pending Status Checks' forever. Propose them without the age check; review on merge still applies.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/^(ghcr|lscr|quay)\\.io//"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
     {
       "description": "linuxserver tags: <version>[.<build>]-ls<rebuild>, optionally v-prefixed. Their weekly -ls rebuilds are grouped into one PR.",
       "matchDatasources": [
@@ -169,6 +181,12 @@
         "nginxinc/nginx-unprivileged"
       ],
       "allowedVersions": "/^1\\.\\d*[02468]\\./"
+    }
+  ],
+  "logLevelRemap": [
+    {
+      "matchMessage": "/did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
+      "newLogLevel": "info"
     }
   ],
   "customManagers": [

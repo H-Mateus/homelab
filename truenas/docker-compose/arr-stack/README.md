@@ -420,7 +420,8 @@ If the snapshot is unavailable but the *arr internal backups exist:
 
 ## Maintenance
 
-- **Image updates**: handled by Dockhands's auto-update on a schedule.
+- **Image updates**: Renovate opens a PR per update (see `renovate.json`); merging it
+  redeploys the stack through Dockhand's git sync. Dockhand's image auto-update is off.
 - **Proton key rotation**: regenerate the WireGuard config from the Proton
   dashboard, replace `wg0.conf`, restart qbittorrent. For the Greek tunnel,
   update `GR_WIREGUARD_PRIVATE_KEY` in `.env` and recreate `gluetun-gr`
