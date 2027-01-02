@@ -73,7 +73,7 @@ services:
 
   kavita:
     container_name: kavita
-    image: lscr.io/linuxserver/kavita:v0.9.1.4-ls132
+    image: lscr.io/linuxserver/kavita:v0.9.2-ls138
     network_mode: service:kavita-ts
     environment:
       PUID: 568
