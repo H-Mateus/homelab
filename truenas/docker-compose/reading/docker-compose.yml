@@ -95,7 +95,7 @@ services:
 
   suwayomi:
     container_name: suwayomi
-    image: ghcr.io/suwayomi/suwayomi-server:v2.4.2366
+    image: ghcr.io/suwayomi/suwayomi-server:v2.4.2539
     network_mode: service:suwayomi-ts
     # The image allows any UID (its home is world-writable); run as `apps`
     # so downloads are owned 568 like the rest of the library.
