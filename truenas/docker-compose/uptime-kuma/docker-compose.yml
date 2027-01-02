@@ -25,7 +25,7 @@ name: uptime-kuma
 services:
   uptime-kuma:
     container_name: uptime-kuma
-    image: louislam/uptime-kuma:2.5.11
+    image: louislam/uptime-kuma:2.5.13
     network_mode: service:uptime-kuma-ts
     volumes:
       - ${KUMA_ROOT}:/app/data
