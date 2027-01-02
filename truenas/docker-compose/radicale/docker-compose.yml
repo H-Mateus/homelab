@@ -33,7 +33,7 @@ name: radicale
 services:
   radicale:
     container_name: radicale
-    image: tomsquest/docker-radicale:3.9.0.0
+    image: tomsquest/docker-radicale:3.9.4.0
     network_mode: service:radicale-ts
     init: true
     environment:
