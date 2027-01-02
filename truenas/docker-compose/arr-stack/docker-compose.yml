@@ -260,7 +260,7 @@ services:
   # own WireGuard key (a separate Proton "device"), not qBittorrent's wg0.conf.
   # Killswitch is built in: if the tunnel is down, Dispatcharr has no egress.
   gluetun-gr:
-    image: qmcgaw/gluetun:v3.41.3
+    image: qmcgaw/gluetun:v3.41.4
     container_name: gluetun-gr
     cap_add:
       - NET_ADMIN
