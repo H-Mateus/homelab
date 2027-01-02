@@ -33,7 +33,7 @@
 services:
   immichframe-family:
     container_name: immichframe-family
-    image: ghcr.io/immichframe/immichframe:v1.0.40.0
+    image: ghcr.io/immichframe/immichframe:v1.0.41.0
     network_mode: service:immichframe-family-ts
     environment:
       - TZ=Europe/London
