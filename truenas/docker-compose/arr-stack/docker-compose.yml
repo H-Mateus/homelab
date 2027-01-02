@@ -59,7 +59,7 @@ name: arr-stack
 
 services:
   radarr:
-    image: lscr.io/linuxserver/radarr:7.1.2.11103-ls332
+    image: lscr.io/linuxserver/radarr:7.1.2.11103-ls333
     container_name: radarr
     environment:
       - PUID=568
@@ -116,7 +116,7 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls59
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls66
     # Current GPU too old, not supported
     #runtime: nvidia
     container_name: jellyfin
@@ -135,7 +135,7 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
   bazarr:
-    image: lscr.io/linuxserver/bazarr:v1.6.2-ls372
+    image: lscr.io/linuxserver/bazarr:v1.6.3-ls380
     container_name: bazarr
     environment:
       - PUID=568
@@ -150,7 +150,7 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
+    image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls175
     container_name: prowlarr
     environment:
       - PUID=568
